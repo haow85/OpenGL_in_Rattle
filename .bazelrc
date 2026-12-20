@@ -1,0 +1,4 @@
+# Match Rattle's build configuration: rules_rust's toolchain uses the nightly channel.
+build --@rules_rust//rust/toolchain/channel=nightly
+build --incompatible_strict_action_env
+try-import %workspace%/../rattle/rattle/user.bazelrc
