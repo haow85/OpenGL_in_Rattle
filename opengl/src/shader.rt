@@ -1,0 +1,112 @@
+//! RAII wrapper for shader objects.
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// A shader stage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShaderKind {
+    Vertex,
+    Fragment,
+    Geometry,
+    TessControl,
+    TessEvaluation,
+    Compute,
+}
+
+impl ShaderKind {
+    /// Returns the OpenGL enum value for this stage.
+    pub fn gl_enum(&self) -> u32 {
+        match self {
+            ShaderKind::Vertex => VERTEX_SHADER,
+            ShaderKind::Fragment => FRAGMENT_SHADER,
+            ShaderKind::Geometry => GEOMETRY_SHADER,
+            ShaderKind::TessControl => TESS_CONTROL_SHADER,
+            ShaderKind::TessEvaluation => TESS_EVALUATION_SHADER,
+            ShaderKind::Compute => COMPUTE_SHADER,
+        }
+    }
+}
+
+/// A compiled shader object; calls `glDeleteShader` when dropped.
+pub struct Shader {
+    id: u32,
+    kind: ShaderKind,
+}
+
+impl Shader {
+    /// Compiles GLSL source. Returns the driver's info log on failure.
+    pub fn compile(kind: ShaderKind, source: &str) -> Result<Shader, String> {
+        let id = unsafe { glCreateShader(kind.gl_enum()) };
+        if id == 0 {
+            return Err("glCreateShader returned 0".to_owned());
+        }
+
+        let bytes = source.as_bytes();
+        let length: GLint = bytes.len() as GLint;
+        let text: *const GLchar = bytes.as_ptr() as *const GLchar;
+        let text_array: *const *const GLchar = &text;
+        let length_array: *const GLint = &length;
+
+        let compiled = unsafe {
+            glShaderSource(id, 1, text_array, length_array);
+            glCompileShader(id);
+            let mut status: GLint = 0;
+            glGetShaderiv(id, COMPILE_STATUS, &mut status);
+            status != 0
+        };
+
+        if compiled {
+            Ok(Shader { id, kind })
+        } else {
+            let log = shader_info_log(id);
+            unsafe { glDeleteShader(id) };
+            Err(log)
+        }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Returns the shader stage.
+    pub fn kind(&self) -> ShaderKind {
+        self.kind
+    }
+
+    /// Reads this shader's info log.
+    pub fn info_log(&self) -> String {
+        shader_info_log(self.id)
+    }
+}
+
+impl Drop for Shader {
+    fn drop(&mut self) {
+        unsafe { glDeleteShader(self.id) }
+    }
+}
+
+/// Reads the info log of any shader object.
+fn shader_info_log(shader: u32) -> String {
+    let mut capacity: GLint = 0;
+    unsafe { glGetShaderiv(shader, INFO_LOG_LENGTH, &mut capacity) };
+    let size = if capacity > 1 { capacity as usize } else { 1 };
+    let mut buffer: Vec<u8> = vec![0u8; size];
+    let mut written: GLsizei = 0;
+    let log_ptr = buffer.as_mut_slice().as_mut_ptr() as *mut GLchar;
+    unsafe {
+        glGetShaderInfoLog(shader, size as GLsizei, &mut written, log_ptr);
+    }
+    let count = if written > 0 {
+        let written_len = written as usize;
+        if written_len < buffer.len() {
+            written_len
+        } else {
+            buffer.len()
+        }
+    } else {
+        0
+    };
+    String::from_utf8_lossy(&buffer[..count]).into_owned()
+}

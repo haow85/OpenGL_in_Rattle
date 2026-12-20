@@ -1,0 +1,86 @@
+//! OpenGL error codes and a wrapper around `glGetError`.
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// An error returned by `glGetError`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GlError {
+    InvalidEnum,
+    InvalidValue,
+    InvalidOperation,
+    StackOverflow,
+    StackUnderflow,
+    OutOfMemory,
+    InvalidFramebufferOperation,
+    ContextLost,
+    Unknown(u32),
+}
+
+impl GlError {
+    /// Converts a raw `GLenum` error code into the enum.
+    pub fn from_code(code: u32) -> GlError {
+        match code {
+            INVALID_ENUM => GlError::InvalidEnum,
+            INVALID_VALUE => GlError::InvalidValue,
+            INVALID_OPERATION => GlError::InvalidOperation,
+            STACK_OVERFLOW => GlError::StackOverflow,
+            STACK_UNDERFLOW => GlError::StackUnderflow,
+            OUT_OF_MEMORY => GlError::OutOfMemory,
+            INVALID_FRAMEBUFFER_OPERATION => GlError::InvalidFramebufferOperation,
+            CONTEXT_LOST => GlError::ContextLost,
+            other => GlError::Unknown(other),
+        }
+    }
+
+    /// Returns the corresponding raw `GLenum` error code.
+    pub fn code(&self) -> u32 {
+        match self {
+            GlError::InvalidEnum => INVALID_ENUM,
+            GlError::InvalidValue => INVALID_VALUE,
+            GlError::InvalidOperation => INVALID_OPERATION,
+            GlError::StackOverflow => STACK_OVERFLOW,
+            GlError::StackUnderflow => STACK_UNDERFLOW,
+            GlError::OutOfMemory => OUT_OF_MEMORY,
+            GlError::InvalidFramebufferOperation => INVALID_FRAMEBUFFER_OPERATION,
+            GlError::ContextLost => CONTEXT_LOST,
+            GlError::Unknown(code) => *code,
+        }
+    }
+
+    /// Returns the error name for logging.
+    pub fn name(&self) -> &'static str {
+        match self {
+            GlError::InvalidEnum => "GL_INVALID_ENUM",
+            GlError::InvalidValue => "GL_INVALID_VALUE",
+            GlError::InvalidOperation => "GL_INVALID_OPERATION",
+            GlError::StackOverflow => "GL_STACK_OVERFLOW",
+            GlError::StackUnderflow => "GL_STACK_UNDERFLOW",
+            GlError::OutOfMemory => "GL_OUT_OF_MEMORY",
+            GlError::InvalidFramebufferOperation => "GL_INVALID_FRAMEBUFFER_OPERATION",
+            GlError::ContextLost => "GL_CONTEXT_LOST",
+            GlError::Unknown(_) => "GL_UNKNOWN_ERROR",
+        }
+    }
+}
+
+/// Reads and clears one OpenGL error flag on the current thread.
+///
+/// OpenGL accumulates error flags and pops one at a time; call this in a loop
+/// until it returns `None` to drain the queue.
+pub fn get_error() -> Option<GlError> {
+    let code = unsafe { glGetError() };
+    if code == NO_ERROR {
+        None
+    } else {
+        Some(GlError::from_code(code))
+    }
+}
+
+/// Same as [`get_error`], but returns a `Result`.
+pub fn check_error() -> Result<(), GlError> {
+    match get_error() {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
+}

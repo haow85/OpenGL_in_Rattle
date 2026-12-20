@@ -1,0 +1,473 @@
+//! Raw OpenGL 3.3 Core FFI declarations and primitive types.
+//!
+//! This layer mirrors the C headers one-to-one and performs no state checks or error handling.
+//! Prefer the safe wrappers at the crate root; call these directly only when you need an
+//! unwrapped entry point.
+
+use std::ffi::{c_char, c_void};
+
+pub type GLenum = u32;
+pub type GLboolean = u8;
+pub type GLbitfield = u32;
+pub type GLbyte = i8;
+pub type GLshort = i16;
+pub type GLint = i32;
+pub type GLsizei = i32;
+pub type GLubyte = u8;
+pub type GLushort = u16;
+pub type GLuint = u32;
+pub type GLfloat = f32;
+pub type GLclampf = f32;
+pub type GLdouble = f64;
+pub type GLintptr = isize;
+pub type GLsizeiptr = isize;
+pub type GLchar = c_char;
+
+unsafe extern "C" {
+    // -----------------------------------------------------------------------
+    // State and queries
+    // -----------------------------------------------------------------------
+    pub fn glGetError() -> GLenum;
+    pub fn glGetString(name: GLenum) -> *const GLubyte;
+    pub fn glGetStringi(name: GLenum, index: GLuint) -> *const GLubyte;
+    pub fn glGetIntegerv(pname: GLenum, data: *mut GLint);
+    pub fn glGetFloatv(pname: GLenum, data: *mut GLfloat);
+    pub fn glGetBooleanv(pname: GLenum, data: *mut GLboolean);
+    pub fn glEnable(cap: GLenum);
+    pub fn glDisable(cap: GLenum);
+    pub fn glViewport(x: GLint, y: GLint, width: GLsizei, height: GLsizei);
+    pub fn glScissor(x: GLint, y: GLint, width: GLsizei, height: GLsizei);
+    pub fn glClearColor(red: GLfloat, green: GLfloat, blue: GLfloat, alpha: GLfloat);
+    pub fn glClearDepth(depth: GLdouble);
+    pub fn glClearStencil(s: GLint);
+    pub fn glClear(mask: GLbitfield);
+    pub fn glColorMask(red: GLboolean, green: GLboolean, blue: GLboolean, alpha: GLboolean);
+    pub fn glDepthMask(flag: GLboolean);
+    pub fn glDepthFunc(func: GLenum);
+    pub fn glDepthRange(n: GLdouble, f: GLdouble);
+    pub fn glCullFace(mode: GLenum);
+    pub fn glFrontFace(mode: GLenum);
+    pub fn glPolygonMode(face: GLenum, mode: GLenum);
+    pub fn glLineWidth(width: GLfloat);
+    pub fn glPointSize(size: GLfloat);
+    pub fn glBlendFunc(sfactor: GLenum, dfactor: GLenum);
+    pub fn glBlendFuncSeparate(
+        sfactor_rgb: GLenum,
+        dfactor_rgb: GLenum,
+        sfactor_alpha: GLenum,
+        dfactor_alpha: GLenum,
+    );
+    pub fn glBlendEquation(mode: GLenum);
+    pub fn glBlendEquationSeparate(mode_rgb: GLenum, mode_alpha: GLenum);
+    pub fn glFinish();
+    pub fn glFlush();
+    pub fn glReadPixels(
+        x: GLint,
+        y: GLint,
+        width: GLsizei,
+        height: GLsizei,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *mut c_void,
+    );
+    pub fn glReadBuffer(src: GLenum);
+    pub fn glDrawBuffer(buf: GLenum);
+    pub fn glPixelStorei(pname: GLenum, param: GLint);
+
+    // -----------------------------------------------------------------------
+    // Shaders and programs
+    // -----------------------------------------------------------------------
+    pub fn glCreateShader(type_: GLenum) -> GLuint;
+    pub fn glDeleteShader(shader: GLuint);
+    pub fn glShaderSource(
+        shader: GLuint,
+        count: GLsizei,
+        string: *const *const GLchar,
+        length: *const GLint,
+    );
+    pub fn glCompileShader(shader: GLuint);
+    pub fn glGetShaderiv(shader: GLuint, pname: GLenum, params: *mut GLint);
+    pub fn glGetShaderInfoLog(
+        shader: GLuint,
+        buf_size: GLsizei,
+        length: *mut GLsizei,
+        info_log: *mut GLchar,
+    );
+    pub fn glGetShaderSource(
+        shader: GLuint,
+        buf_size: GLsizei,
+        length: *mut GLsizei,
+        source: *mut GLchar,
+    );
+
+    pub fn glCreateProgram() -> GLuint;
+    pub fn glDeleteProgram(program: GLuint);
+    pub fn glAttachShader(program: GLuint, shader: GLuint);
+    pub fn glDetachShader(program: GLuint, shader: GLuint);
+    pub fn glLinkProgram(program: GLuint);
+    pub fn glValidateProgram(program: GLuint);
+    pub fn glUseProgram(program: GLuint);
+    pub fn glGetProgramiv(program: GLuint, pname: GLenum, params: *mut GLint);
+    pub fn glGetProgramInfoLog(
+        program: GLuint,
+        buf_size: GLsizei,
+        length: *mut GLsizei,
+        info_log: *mut GLchar,
+    );
+    pub fn glBindAttribLocation(program: GLuint, index: GLuint, name: *const GLchar);
+    pub fn glBindFragDataLocation(program: GLuint, color: GLuint, name: *const GLchar);
+    pub fn glGetAttribLocation(program: GLuint, name: *const GLchar) -> GLint;
+    pub fn glGetUniformLocation(program: GLuint, name: *const GLchar) -> GLint;
+
+    // -----------------------------------------------------------------------
+    // Uniform variables
+    // -----------------------------------------------------------------------
+    pub fn glUniform1i(location: GLint, v0: GLint);
+    pub fn glUniform2i(location: GLint, v0: GLint, v1: GLint);
+    pub fn glUniform3i(location: GLint, v0: GLint, v1: GLint, v2: GLint);
+    pub fn glUniform4i(location: GLint, v0: GLint, v1: GLint, v2: GLint, v3: GLint);
+    pub fn glUniform1ui(location: GLint, v0: GLuint);
+    pub fn glUniform2ui(location: GLint, v0: GLuint, v1: GLuint);
+    pub fn glUniform3ui(location: GLint, v0: GLuint, v1: GLuint, v2: GLuint);
+    pub fn glUniform4ui(location: GLint, v0: GLuint, v1: GLuint, v2: GLuint, v3: GLuint);
+    pub fn glUniform1f(location: GLint, v0: GLfloat);
+    pub fn glUniform2f(location: GLint, v0: GLfloat, v1: GLfloat);
+    pub fn glUniform3f(location: GLint, v0: GLfloat, v1: GLfloat, v2: GLfloat);
+    pub fn glUniform4f(location: GLint, v0: GLfloat, v1: GLfloat, v2: GLfloat, v3: GLfloat);
+    pub fn glUniform1fv(location: GLint, count: GLsizei, value: *const GLfloat);
+    pub fn glUniform2fv(location: GLint, count: GLsizei, value: *const GLfloat);
+    pub fn glUniform3fv(location: GLint, count: GLsizei, value: *const GLfloat);
+    pub fn glUniform4fv(location: GLint, count: GLsizei, value: *const GLfloat);
+    pub fn glUniform1iv(location: GLint, count: GLsizei, value: *const GLint);
+    pub fn glUniform2iv(location: GLint, count: GLsizei, value: *const GLint);
+    pub fn glUniform3iv(location: GLint, count: GLsizei, value: *const GLint);
+    pub fn glUniform4iv(location: GLint, count: GLsizei, value: *const GLint);
+    pub fn glUniform1uiv(location: GLint, count: GLsizei, value: *const GLuint);
+    pub fn glUniformMatrix2fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix3fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix4fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix2x3fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix2x4fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix3x2fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix3x4fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix4x2fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+    pub fn glUniformMatrix4x3fv(
+        location: GLint,
+        count: GLsizei,
+        transpose: GLboolean,
+        value: *const GLfloat,
+    );
+
+    // -----------------------------------------------------------------------
+    // Buffer objects
+    // -----------------------------------------------------------------------
+    pub fn glGenBuffers(n: GLsizei, buffers: *mut GLuint);
+    pub fn glDeleteBuffers(n: GLsizei, buffers: *const GLuint);
+    pub fn glBindBuffer(target: GLenum, buffer: GLuint);
+    pub fn glBufferData(
+        target: GLenum,
+        size: GLsizeiptr,
+        data: *const c_void,
+        usage: GLenum,
+    );
+    pub fn glBufferSubData(
+        target: GLenum,
+        offset: GLintptr,
+        size: GLsizeiptr,
+        data: *const c_void,
+    );
+    pub fn glGetBufferSubData(
+        target: GLenum,
+        offset: GLintptr,
+        size: GLsizeiptr,
+        data: *mut c_void,
+    );
+    pub fn glGetBufferParameteriv(target: GLenum, pname: GLenum, params: *mut GLint);
+    pub fn glMapBuffer(target: GLenum, access: GLenum) -> *mut c_void;
+    pub fn glMapBufferRange(
+        target: GLenum,
+        offset: GLintptr,
+        length: GLsizeiptr,
+        access: GLbitfield,
+    ) -> *mut c_void;
+    pub fn glUnmapBuffer(target: GLenum) -> GLboolean;
+    pub fn glFlushMappedBufferRange(target: GLenum, offset: GLintptr, length: GLsizeiptr);
+    pub fn glCopyBufferSubData(
+        read_target: GLenum,
+        write_target: GLenum,
+        read_offset: GLintptr,
+        write_offset: GLintptr,
+        size: GLsizeiptr,
+    );
+
+    // -----------------------------------------------------------------------
+    // Vertex array objects and vertex attributes
+    // -----------------------------------------------------------------------
+    pub fn glGenVertexArrays(n: GLsizei, arrays: *mut GLuint);
+    pub fn glDeleteVertexArrays(n: GLsizei, arrays: *const GLuint);
+    pub fn glBindVertexArray(array: GLuint);
+    pub fn glEnableVertexAttribArray(index: GLuint);
+    pub fn glDisableVertexAttribArray(index: GLuint);
+    pub fn glVertexAttribPointer(
+        index: GLuint,
+        size: GLint,
+        type_: GLenum,
+        normalized: GLboolean,
+        stride: GLsizei,
+        pointer: *const c_void,
+    );
+    pub fn glVertexAttribIPointer(
+        index: GLuint,
+        size: GLint,
+        type_: GLenum,
+        stride: GLsizei,
+        pointer: *const c_void,
+    );
+    pub fn glVertexAttribDivisor(index: GLuint, divisor: GLuint);
+
+    // -----------------------------------------------------------------------
+    // Drawing
+    // -----------------------------------------------------------------------
+    pub fn glDrawArrays(mode: GLenum, first: GLint, count: GLsizei);
+    pub fn glDrawElements(
+        mode: GLenum,
+        count: GLsizei,
+        type_: GLenum,
+        indices: *const c_void,
+    );
+    pub fn glDrawRangeElements(
+        mode: GLenum,
+        start: GLuint,
+        end: GLuint,
+        count: GLsizei,
+        type_: GLenum,
+        indices: *const c_void,
+    );
+    pub fn glDrawArraysInstanced(
+        mode: GLenum,
+        first: GLint,
+        count: GLsizei,
+        instance_count: GLsizei,
+    );
+    pub fn glDrawElementsInstanced(
+        mode: GLenum,
+        count: GLsizei,
+        type_: GLenum,
+        indices: *const c_void,
+        instance_count: GLsizei,
+    );
+    pub fn glDrawElementsBaseVertex(
+        mode: GLenum,
+        count: GLsizei,
+        type_: GLenum,
+        indices: *const c_void,
+        base_vertex: GLint,
+    );
+    pub fn glMultiDrawArrays(
+        mode: GLenum,
+        first: *const GLint,
+        count: *const GLsizei,
+        draw_count: GLsizei,
+    );
+    pub fn glMultiDrawElements(
+        mode: GLenum,
+        count: *const GLsizei,
+        type_: GLenum,
+        indices: *const *const c_void,
+        draw_count: GLsizei,
+    );
+
+    // -----------------------------------------------------------------------
+    // Textures
+    // -----------------------------------------------------------------------
+    pub fn glGenTextures(n: GLsizei, textures: *mut GLuint);
+    pub fn glDeleteTextures(n: GLsizei, textures: *const GLuint);
+    pub fn glBindTexture(target: GLenum, texture: GLuint);
+    pub fn glActiveTexture(texture: GLenum);
+    pub fn glTexImage2D(
+        target: GLenum,
+        level: GLint,
+        internal_format: GLint,
+        width: GLsizei,
+        height: GLsizei,
+        border: GLint,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *const c_void,
+    );
+    pub fn glTexSubImage2D(
+        target: GLenum,
+        level: GLint,
+        x_offset: GLint,
+        y_offset: GLint,
+        width: GLsizei,
+        height: GLsizei,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *const c_void,
+    );
+    pub fn glTexImage3D(
+        target: GLenum,
+        level: GLint,
+        internal_format: GLint,
+        width: GLsizei,
+        height: GLsizei,
+        depth: GLsizei,
+        border: GLint,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *const c_void,
+    );
+    pub fn glTexSubImage3D(
+        target: GLenum,
+        level: GLint,
+        x_offset: GLint,
+        y_offset: GLint,
+        z_offset: GLint,
+        width: GLsizei,
+        height: GLsizei,
+        depth: GLsizei,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *const c_void,
+    );
+    pub fn glTexParameteri(target: GLenum, pname: GLenum, param: GLint);
+    pub fn glTexParameterf(target: GLenum, pname: GLenum, param: GLfloat);
+    pub fn glTexParameterfv(target: GLenum, pname: GLenum, params: *const GLfloat);
+    pub fn glTexParameteriv(target: GLenum, pname: GLenum, params: *const GLint);
+    pub fn glGenerateMipmap(target: GLenum);
+    pub fn glTexStorage2D(
+        target: GLenum,
+        levels: GLsizei,
+        internal_format: GLenum,
+        width: GLsizei,
+        height: GLsizei,
+    );
+    pub fn glTexStorage3D(
+        target: GLenum,
+        levels: GLsizei,
+        internal_format: GLenum,
+        width: GLsizei,
+        height: GLsizei,
+        depth: GLsizei,
+    );
+    pub fn glGetTexImage(
+        target: GLenum,
+        level: GLint,
+        format: GLenum,
+        type_: GLenum,
+        pixels: *mut c_void,
+    );
+
+    // -----------------------------------------------------------------------
+    // Framebuffers and renderbuffers
+    // -----------------------------------------------------------------------
+    pub fn glGenFramebuffers(n: GLsizei, framebuffers: *mut GLuint);
+    pub fn glDeleteFramebuffers(n: GLsizei, framebuffers: *const GLuint);
+    pub fn glBindFramebuffer(target: GLenum, framebuffer: GLuint);
+    pub fn glFramebufferTexture2D(
+        target: GLenum,
+        attachment: GLenum,
+        textarget: GLenum,
+        texture: GLuint,
+        level: GLint,
+    );
+    pub fn glFramebufferTextureLayer(
+        target: GLenum,
+        attachment: GLenum,
+        texture: GLuint,
+        level: GLint,
+        layer: GLint,
+    );
+    pub fn glFramebufferRenderbuffer(
+        target: GLenum,
+        attachment: GLenum,
+        renderbuffer_target: GLenum,
+        renderbuffer: GLuint,
+    );
+    pub fn glCheckFramebufferStatus(target: GLenum) -> GLenum;
+    pub fn glDrawBuffers(n: GLsizei, bufs: *const GLenum);
+    pub fn glBlitFramebuffer(
+        src_x0: GLint,
+        src_y0: GLint,
+        src_x1: GLint,
+        src_y1: GLint,
+        dst_x0: GLint,
+        dst_y0: GLint,
+        dst_x1: GLint,
+        dst_y1: GLint,
+        mask: GLbitfield,
+        filter: GLenum,
+    );
+    pub fn glGenRenderbuffers(n: GLsizei, renderbuffers: *mut GLuint);
+    pub fn glDeleteRenderbuffers(n: GLsizei, renderbuffers: *const GLuint);
+    pub fn glBindRenderbuffer(target: GLenum, renderbuffer: GLuint);
+    pub fn glRenderbufferStorage(
+        target: GLenum,
+        internal_format: GLenum,
+        width: GLsizei,
+        height: GLsizei,
+    );
+
+    // -----------------------------------------------------------------------
+    // Query objects
+    // -----------------------------------------------------------------------
+    pub fn glGenQueries(n: GLsizei, ids: *mut GLuint);
+    pub fn glDeleteQueries(n: GLsizei, ids: *const GLuint);
+    pub fn glBeginQuery(target: GLenum, id: GLuint);
+    pub fn glEndQuery(target: GLenum);
+    pub fn glGetQueryObjectuiv(id: GLuint, pname: GLenum, params: *mut GLuint);
+    pub fn glGetQueryObjectiv(id: GLuint, pname: GLenum, params: *mut GLint);
+
+    // -----------------------------------------------------------------------
+    // Sync objects
+    // -----------------------------------------------------------------------
+    pub fn glFenceSync(condition: GLenum, flags: GLbitfield) -> *mut c_void;
+    pub fn glDeleteSync(sync: *mut c_void);
+    pub fn glClientWaitSync(
+        sync: *mut c_void,
+        flags: GLbitfield,
+        timeout: u64,
+    ) -> GLenum;
+    pub fn glWaitSync(sync: *mut c_void, flags: GLbitfield, timeout: u64);
+}

@@ -1,0 +1,293 @@
+//! Wrappers for shader programs and uniform variables.
+
+use std::ffi::CString;
+
+use crate::consts::*;
+use crate::ffi::*;
+use crate::shader::Shader;
+
+/// A linked shader program; calls `glDeleteProgram` when dropped.
+pub struct Program {
+    id: u32,
+}
+
+impl Program {
+    /// Links a vertex shader and a fragment shader.
+    ///
+    /// Returns the driver's info log on failure. Shader objects may be released after linking;
+    /// the program keeps its executable code.
+    pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Program, String> {
+        Program::link_many(&[vertex, fragment])
+    }
+
+    /// Links any number of shader stages (for example, a pipeline with a geometry shader).
+    pub fn link_many(shaders: &[&Shader]) -> Result<Program, String> {
+        let id = unsafe { glCreateProgram() };
+        if id == 0 {
+            return Err("glCreateProgram returned 0".to_owned());
+        }
+
+        let mut index = 0;
+        while index < shaders.len() {
+            let shader: &Shader = shaders[index];
+            unsafe { glAttachShader(id, shader.id()) };
+            index += 1;
+        }
+
+        let linked = unsafe {
+            glLinkProgram(id);
+            let mut status: GLint = 0;
+            glGetProgramiv(id, LINK_STATUS, &mut status);
+            status != 0
+        };
+
+        if linked {
+            Ok(Program { id })
+        } else {
+            let log = program_info_log(id);
+            unsafe { glDeleteProgram(id) };
+            Err(log)
+        }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Makes this program the current rendering program (`glUseProgram`).
+    pub fn use_program(&self) {
+        unsafe { glUseProgram(self.id) }
+    }
+
+    /// Looks up a uniform location by name.
+    ///
+    /// If the name does not exist or was optimized out, returns a `Uniform` whose `is_active()` is `false`;
+    /// subsequent `set_*` calls are silently ignored without producing an OpenGL error.
+    pub fn uniform(&self, name: &str) -> Uniform {
+        Uniform { location: self.query_uniform_location(name) }
+    }
+
+    /// Looks up a uniform location by name; returns `None` if absent.
+    pub fn uniform_location(&self, name: &str) -> Option<i32> {
+        let location = self.query_uniform_location(name);
+        if location >= 0 {
+            Some(location)
+        } else {
+            None
+        }
+    }
+
+    /// Looks up a vertex attribute location by name; returns `None` if absent.
+    pub fn attribute_location(&self, name: &str) -> Option<u32> {
+        let cname = c_name(name);
+        let location = unsafe { glGetAttribLocation(self.id, cname.as_ptr()) };
+        if location >= 0 {
+            Some(location as u32)
+        } else {
+            None
+        }
+    }
+
+    /// Validates whether the program can execute under the current state (`glValidateProgram`).
+    ///
+    /// Returns the info log if validation fails.
+    pub fn validate(&self) -> Result<(), String> {
+        unsafe {
+            glValidateProgram(self.id);
+            let mut status: GLint = 0;
+            glGetProgramiv(self.id, VALIDATE_STATUS, &mut status);
+            if status != 0 {
+                Ok(())
+            } else {
+                Err(program_info_log(self.id))
+            }
+        }
+    }
+
+    fn query_uniform_location(&self, name: &str) -> i32 {
+        let cname = c_name(name);
+        unsafe { glGetUniformLocation(self.id, cname.as_ptr()) }
+    }
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        unsafe { glDeleteProgram(self.id) }
+    }
+}
+
+/// A uniform variable in a shader program.
+///
+/// `set_*` calls only take effect while the corresponding program is active via `use_program()`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Uniform {
+    location: i32,
+}
+
+impl Uniform {
+    /// Returns the underlying uniform location; `-1` means the name does not exist.
+    pub fn location(&self) -> i32 {
+        self.location
+    }
+
+    /// Whether this uniform exists in the program.
+    pub fn is_active(&self) -> bool {
+        self.location >= 0
+    }
+
+    /// Sets an `int`, `bool`, or sampler uniform.
+    pub fn set_i32(&self, value: i32) {
+        if self.location >= 0 {
+            unsafe { glUniform1i(self.location, value) }
+        }
+    }
+
+    /// Sets a boolean uniform (passed as `0` or `1`).
+    pub fn set_bool(&self, value: bool) {
+        self.set_i32(if value { 1 } else { 0 })
+    }
+
+    /// Sets an unsigned integer uniform.
+    pub fn set_u32(&self, value: u32) {
+        if self.location >= 0 {
+            unsafe { glUniform1ui(self.location, value) }
+        }
+    }
+
+    /// Sets a `float` uniform.
+    pub fn set_f32(&self, value: f32) {
+        if self.location >= 0 {
+            unsafe { glUniform1f(self.location, value) }
+        }
+    }
+
+    /// Sets a `vec2` uniform.
+    pub fn set_vec2(&self, x: f32, y: f32) {
+        if self.location >= 0 {
+            unsafe { glUniform2f(self.location, x, y) }
+        }
+    }
+
+    /// Sets a `vec3` uniform.
+    pub fn set_vec3(&self, x: f32, y: f32, z: f32) {
+        if self.location >= 0 {
+            unsafe { glUniform3f(self.location, x, y, z) }
+        }
+    }
+
+    /// Sets a `vec4` uniform.
+    pub fn set_vec4(&self, x: f32, y: f32, z: f32, w: f32) {
+        if self.location >= 0 {
+            unsafe { glUniform4f(self.location, x, y, z, w) }
+        }
+    }
+
+    /// Sets an `ivec2` uniform.
+    pub fn set_ivec2(&self, x: i32, y: i32) {
+        if self.location >= 0 {
+            unsafe { glUniform2i(self.location, x, y) }
+        }
+    }
+
+    /// Sets an `ivec3` uniform.
+    pub fn set_ivec3(&self, x: i32, y: i32, z: i32) {
+        if self.location >= 0 {
+            unsafe { glUniform3i(self.location, x, y, z) }
+        }
+    }
+
+    /// Sets an `ivec4` uniform.
+    pub fn set_ivec4(&self, x: i32, y: i32, z: i32, w: i32) {
+        if self.location >= 0 {
+            unsafe { glUniform4i(self.location, x, y, z, w) }
+        }
+    }
+
+    /// Sets a floating-point array uniform (`float[]`).
+    pub fn set_f32_slice(&self, values: &[f32]) {
+        if self.location >= 0 {
+            unsafe { glUniform1fv(self.location, values.len() as GLsizei, values.as_ptr()) }
+        }
+    }
+
+    /// Sets a `vec3` array uniform; trailing values beyond a multiple of 3 are ignored.
+    pub fn set_vec3_slice(&self, values: &[f32]) {
+        if self.location >= 0 {
+            let count = (values.len() / 3) as GLsizei;
+            unsafe { glUniform3fv(self.location, count, values.as_ptr()) }
+        }
+    }
+
+    /// Sets a `vec4` array uniform; trailing values beyond a multiple of 4 are ignored.
+    pub fn set_vec4_slice(&self, values: &[f32]) {
+        if self.location >= 0 {
+            let count = (values.len() / 4) as GLsizei;
+            unsafe { glUniform4fv(self.location, count, values.as_ptr()) }
+        }
+    }
+
+    /// Sets a `mat2` uniform (column-major, 4 `f32` values).
+    pub fn set_mat2(&self, matrix: &[f32; 4]) {
+        if self.location >= 0 {
+            let ptr = matrix.as_slice().as_ptr();
+            unsafe { glUniformMatrix2fv(self.location, 1, 0, ptr) }
+        }
+    }
+
+    /// Sets a `mat3` uniform (column-major, 9 `f32` values).
+    pub fn set_mat3(&self, matrix: &[f32; 9]) {
+        if self.location >= 0 {
+            let ptr = matrix.as_slice().as_ptr();
+            unsafe { glUniformMatrix3fv(self.location, 1, 0, ptr) }
+        }
+    }
+
+    /// Sets a `mat4` uniform (column-major, 16 `f32` values).
+    pub fn set_mat4(&self, matrix: &[f32; 16]) {
+        if self.location >= 0 {
+            let ptr = matrix.as_slice().as_ptr();
+            unsafe { glUniformMatrix4fv(self.location, 1, 0, ptr) }
+        }
+    }
+
+    /// Sets a `mat4` uniform and lets OpenGL transpose the matrix.
+    pub fn set_mat4_transposed(&self, matrix: &[f32; 16]) {
+        if self.location >= 0 {
+            let ptr = matrix.as_slice().as_ptr();
+            unsafe { glUniformMatrix4fv(self.location, 1, 1, ptr) }
+        }
+    }
+}
+
+/// Converts a name into a NUL-terminated C string.
+fn c_name(name: &str) -> CString {
+    match CString::new(name) {
+        Ok(text) => text,
+        Err(_) => panic!("OpenGL names must not contain interior NUL bytes"),
+    }
+}
+
+/// Reads the info log of any program object.
+fn program_info_log(program: u32) -> String {
+    let mut capacity: GLint = 0;
+    unsafe { glGetProgramiv(program, INFO_LOG_LENGTH, &mut capacity) };
+    let size = if capacity > 1 { capacity as usize } else { 1 };
+    let mut buffer: Vec<u8> = vec![0u8; size];
+    let mut written: GLsizei = 0;
+    let log_ptr = buffer.as_mut_slice().as_mut_ptr() as *mut GLchar;
+    unsafe {
+        glGetProgramInfoLog(program, size as GLsizei, &mut written, log_ptr);
+    }
+    let count = if written > 0 {
+        let written_len = written as usize;
+        if written_len < buffer.len() {
+            written_len
+        } else {
+            buffer.len()
+        }
+    } else {
+        0
+    };
+    String::from_utf8_lossy(&buffer[..count]).into_owned()
+}

@@ -1,0 +1,119 @@
+//! RAII wrapper for vertex array objects (VAOs).
+
+use std::ffi::c_void;
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// A vertex array object that records vertex attribute formats and bindings.
+///
+/// Calls `glDeleteVertexArrays` when dropped.
+pub struct VertexArray {
+    id: u32,
+}
+
+impl VertexArray {
+    /// Creates a new vertex array object.
+    pub fn new() -> VertexArray {
+        let mut id: GLuint = 0;
+        unsafe { glGenVertexArrays(1, &mut id) };
+        VertexArray { id }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Binds this VAO.
+    pub fn bind(&self) {
+        unsafe { glBindVertexArray(self.id) }
+    }
+
+    /// Unbinds the current VAO (binds 0).
+    pub fn unbind() {
+        unsafe { glBindVertexArray(0) }
+    }
+
+    /// Enables a vertex attribute array.
+    pub fn enable_attribute(&self, index: u32) {
+        self.bind();
+        unsafe { glEnableVertexAttribArray(index) }
+    }
+
+    /// Disables a vertex attribute array.
+    pub fn disable_attribute(&self, index: u32) {
+        self.bind();
+        unsafe { glDisableVertexAttribArray(index) }
+    }
+
+    /// Configures the format of a floating-point vertex attribute.
+    ///
+    /// `components` is 1-4, `stride_bytes` is the byte stride between consecutive vertices
+    /// (0 means tightly packed), and `offset_bytes` is the attribute's byte offset in a vertex. The bound `ARRAY_BUFFER` supplies the data.
+    pub fn set_attribute_f32(
+        &self,
+        index: u32,
+        components: i32,
+        stride_bytes: i32,
+        offset_bytes: usize,
+        normalized: bool,
+    ) {
+        self.bind();
+        let pointer: *const c_void = std::ptr::without_provenance::<c_void>(offset_bytes);
+        let normalized_value: GLboolean = if normalized { 1 } else { 0 };
+        unsafe {
+            glVertexAttribPointer(
+                index,
+                components,
+                FLOAT,
+                normalized_value,
+                stride_bytes,
+                pointer,
+            )
+        }
+    }
+
+    /// Configures the format of an integer vertex attribute (`glVertexAttribIPointer`).
+    pub fn set_attribute_i32(
+        &self,
+        index: u32,
+        components: i32,
+        integer_type: u32,
+        stride_bytes: i32,
+        offset_bytes: usize,
+    ) {
+        self.bind();
+        let pointer: *const c_void = std::ptr::without_provenance::<c_void>(offset_bytes);
+        unsafe {
+            glVertexAttribIPointer(index, components, integer_type, stride_bytes, pointer)
+        }
+    }
+
+    /// Sets the vertex attribute divisor for instanced drawing (0 = per vertex, 1 = per instance).
+    pub fn set_divisor(&self, index: u32, divisor: u32) {
+        self.bind();
+        unsafe { glVertexAttribDivisor(index, divisor) }
+    }
+
+    /// Binds this VAO and calls `glDrawArrays`.
+    pub fn draw_arrays(&self, mode: u32, first: i32, count: i32) {
+        self.bind();
+        unsafe { glDrawArrays(mode, first, count) }
+    }
+
+    /// Binds this VAO and calls `glDrawElements`.
+    ///
+    /// `offset_bytes` is the byte offset within the bound `ELEMENT_ARRAY_BUFFER`.
+    pub fn draw_elements(&self, mode: u32, count: i32, index_type: u32, offset_bytes: usize) {
+        self.bind();
+        let indices: *const c_void = std::ptr::without_provenance::<c_void>(offset_bytes);
+        unsafe { glDrawElements(mode, count, index_type, indices) }
+    }
+}
+
+impl Drop for VertexArray {
+    fn drop(&mut self) {
+        unsafe { glDeleteVertexArrays(1, &self.id) }
+    }
+}

@@ -1,0 +1,135 @@
+//! RAII wrapper for buffer objects.
+
+use std::ffi::c_void;
+use std::mem::size_of;
+use std::ptr::null;
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// An OpenGL buffer object (vertex, index, uniform, and so on).
+pub struct Buffer {
+    id: u32,
+    target: u32,
+}
+
+impl Buffer {
+    /// Creates a buffer object. `target` can be `ARRAY_BUFFER`, `ELEMENT_ARRAY_BUFFER`,
+    /// `UNIFORM_BUFFER`, and so on.
+    pub fn new(target: u32) -> Buffer {
+        let mut id: GLuint = 0;
+        unsafe { glGenBuffers(1, &mut id) };
+        Buffer { id, target }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Returns the target specified at creation.
+    pub fn target(&self) -> u32 {
+        self.target
+    }
+
+    /// Binds this buffer to its target.
+    pub fn bind(&self) {
+        unsafe { glBindBuffer(self.target, self.id) }
+    }
+
+    /// Unbinds this buffer's target (binds 0).
+    pub fn unbind(&self) {
+        unsafe { glBindBuffer(self.target, 0) }
+    }
+
+    /// Allocates buffer storage and uploads byte data.
+    pub fn set_data_bytes(&self, data: &[u8], usage: u32) {
+        self.bind();
+        let ptr: *const c_void = if data.is_empty() {
+            null::<c_void>()
+        } else {
+            data.as_ptr() as *const c_void
+        };
+        unsafe { glBufferData(self.target, data.len() as GLsizeiptr, ptr, usage) }
+    }
+
+    /// Allocates buffer storage and uploads `f32` data.
+    pub fn set_data_f32(&self, data: &[f32], usage: u32) {
+        self.bind();
+        let bytes = data.len() * size_of::<f32>();
+        let ptr: *const c_void = if data.is_empty() {
+            null::<c_void>()
+        } else {
+            data.as_ptr() as *const c_void
+        };
+        unsafe { glBufferData(self.target, bytes as GLsizeiptr, ptr, usage) }
+    }
+
+    /// Allocates buffer storage and uploads `u32` data (commonly used for index buffers).
+    pub fn set_data_u32(&self, data: &[u32], usage: u32) {
+        self.bind();
+        let bytes = data.len() * size_of::<u32>();
+        let ptr: *const c_void = if data.is_empty() {
+            null::<c_void>()
+        } else {
+            data.as_ptr() as *const c_void
+        };
+        unsafe { glBufferData(self.target, bytes as GLsizeiptr, ptr, usage) }
+    }
+
+    /// Allocates the given number of bytes without initializing the contents.
+    pub fn allocate_bytes(&self, size: usize, usage: u32) {
+        self.bind();
+        let ptr: *const c_void = null::<c_void>();
+        unsafe { glBufferData(self.target, size as GLsizeiptr, ptr, usage) }
+    }
+
+    /// Updates buffer contents starting at byte offset `offset_bytes`.
+    pub fn set_sub_data_bytes(&self, offset_bytes: usize, data: &[u8]) {
+        if data.is_empty() {
+            return;
+        }
+        self.bind();
+        let ptr = data.as_ptr() as *const c_void;
+        unsafe {
+            glBufferSubData(
+                self.target,
+                offset_bytes as GLintptr,
+                data.len() as GLsizeiptr,
+                ptr,
+            )
+        }
+    }
+
+    /// Updates `f32` data starting at byte offset `offset_bytes`.
+    pub fn set_sub_data_f32(&self, offset_bytes: usize, data: &[f32]) {
+        if data.is_empty() {
+            return;
+        }
+        self.bind();
+        let ptr = data.as_ptr() as *const c_void;
+        let bytes = data.len() * size_of::<f32>();
+        unsafe {
+            glBufferSubData(
+                self.target,
+                offset_bytes as GLintptr,
+                bytes as GLsizeiptr,
+                ptr,
+            )
+        }
+    }
+
+    /// Returns the buffer's size in bytes.
+    pub fn size_bytes(&self) -> usize {
+        self.bind();
+        let mut value: GLint = 0;
+        unsafe { glGetBufferParameteriv(self.target, BUFFER_SIZE, &mut value) };
+        value as usize
+    }
+}
+
+impl Drop for Buffer {
+    fn drop(&mut self) {
+        unsafe { glDeleteBuffers(1, &self.id) }
+    }
+}

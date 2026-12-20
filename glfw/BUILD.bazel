@@ -1,0 +1,16 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# System GLFW 3 library (Debian/Ubuntu: libglfw3-dev; Fedora: glfw-devel).
+cc_library(
+    name = "glfw_system",
+    linkopts = ["-lglfw"],
+)
+
+# Like the opengl crate, this calls C libraries through FFI, so it is not proved.
+rattle_library(
+    name = "glfw",
+    deps = ["@rattle//library/std"],
+    cc_deps = [":glfw_system"],
+    proved = False,
+)

@@ -1,0 +1,18 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# System OpenGL library (libGL.so is provided by libgl1-mesa-dev or libgl-dev on Debian/Ubuntu).
+# The wrappers only use OpenGL 3.3 Core entry points, all exported directly by libGL.
+cc_library(
+    name = "gl",
+    linkopts = ["-lGL"],
+)
+
+# This crate calls the graphics driver and C libraries through FFI, so it does not
+# take part in Rattle's proof pipeline (foreign contracts are axioms, and the driver is outside its scope).
+rattle_library(
+    name = "opengl",
+    deps = ["@rattle//library/std"],
+    cc_deps = [":gl"],
+    proved = False,
+)

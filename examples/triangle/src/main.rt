@@ -1,0 +1,132 @@
+#![dialect(Rust)]
+
+//! Minimal OpenGL 3.3 Core example: a colored triangle rotating around its center.
+
+use glfw;
+use opengl::{
+    clear, clear_color, get_error, get_string, viewport, Buffer, Program, Shader, ShaderKind,
+    VertexArray, ARRAY_BUFFER, COLOR_BUFFER_BIT, STATIC_DRAW, TRIANGLES, VERSION,
+};
+
+const VERTEX_SHADER_SOURCE: &str = "\
+#version 330 core
+layout (location = 0) in vec2 a_pos;
+layout (location = 1) in vec3 a_color;
+
+uniform float u_angle;
+
+out vec3 v_color;
+
+void main() {
+    float c = cos(u_angle);
+    float s = sin(u_angle);
+    vec2 p = vec2(a_pos.x * c - a_pos.y * s, a_pos.x * s + a_pos.y * c);
+    gl_Position = vec4(p, 0.0, 1.0);
+    v_color = a_color;
+}
+";
+
+const FRAGMENT_SHADER_SOURCE: &str = "\
+#version 330 core
+in vec3 v_color;
+
+out vec4 frag_color;
+
+void main() {
+    frag_color = vec4(v_color, 1.0);
+}
+";
+
+// Interleaved layout: each vertex is [x, y, r, g, b], 5 f32 values.
+const VERTICES: [f32; 15] = [
+    // x      y      r      g      b
+    -0.75, -0.60, 0.96, 0.35, 0.32,
+     0.75, -0.60, 0.32, 0.85, 0.45,
+     0.00,  0.75, 0.36, 0.55, 0.96,
+];
+
+const STRIDE_BYTES: i32 = 5 * 4;
+const COLOR_OFFSET_BYTES: usize = 2 * 4;
+
+fn main() {
+    let glfw = match glfw::init() {
+        Ok(library) => library,
+        Err(error) => {
+            eprintln!("Failed to initialize GLFW: {}", error.description());
+            return;
+        }
+    };
+
+    let window = match glfw.create_window(900, 600, "OpenGL in Rattle - Triangle") {
+        Ok(window) => window,
+        Err(error) => {
+            eprintln!("Failed to create window: {}", error.description());
+            return;
+        }
+    };
+    window.make_context_current();
+
+    if let Some(version) = get_string(VERSION) {
+        println!("OpenGL version: {}", version);
+    }
+
+    let vertex_shader = match Shader::compile(ShaderKind::Vertex, VERTEX_SHADER_SOURCE) {
+        Ok(shader) => shader,
+        Err(log) => {
+            eprintln!("Vertex shader compilation failed:\n{}", log);
+            return;
+        }
+    };
+    let fragment_shader = match Shader::compile(ShaderKind::Fragment, FRAGMENT_SHADER_SOURCE) {
+        Ok(shader) => shader,
+        Err(log) => {
+            eprintln!("Fragment shader compilation failed:\n{}", log);
+            return;
+        }
+    };
+    let program = match Program::link(&vertex_shader, &fragment_shader) {
+        Ok(program) => program,
+        Err(log) => {
+            eprintln!("Shader program linking failed:\n{}", log);
+            return;
+        }
+    };
+
+    // The vertex array object records attribute formats; the vertex buffer stores the data.
+    let vao = VertexArray::new();
+    vao.bind();
+    let vbo = Buffer::new(ARRAY_BUFFER);
+    vbo.set_data_f32(&VERTICES, STATIC_DRAW);
+    vao.set_attribute_f32(0, 2, STRIDE_BYTES, 0, false);
+    vao.set_attribute_f32(1, 3, STRIDE_BYTES, COLOR_OFFSET_BYTES, false);
+
+    let angle = program.uniform("u_angle");
+    window.set_vsync(true);
+
+    let start_time = glfw::time();
+    while !window.should_close() {
+        if window.key_pressed(glfw::KEY_ESCAPE) {
+            window.set_should_close(true);
+        }
+
+        let (width, height) = window.framebuffer_size();
+        if width > 0 && height > 0 {
+            viewport(0, 0, width, height);
+            clear_color(0.07, 0.08, 0.11, 1.0);
+            clear(COLOR_BUFFER_BIT);
+
+            program.use_program();
+            angle.set_f32((glfw::time() - start_time) as f32);
+
+            vao.bind();
+            vao.draw_arrays(TRIANGLES, 0, 3);
+        }
+
+        window.swap_buffers();
+        glfw::poll_events();
+    }
+
+    if let Some(error) = get_error() {
+        eprintln!("OpenGL error: {} (0x{:04X})", error.name(), error.code());
+    }
+}

@@ -1,0 +1,201 @@
+//! RAII wrappers for framebuffers and renderbuffers.
+
+use crate::consts::*;
+use crate::ffi::*;
+use crate::texture::Texture;
+
+/// A renderbuffer object, typically used as a depth or stencil attachment for offscreen rendering.
+pub struct Renderbuffer {
+    id: u32,
+}
+
+impl Renderbuffer {
+    /// Creates a renderbuffer object.
+    pub fn new() -> Renderbuffer {
+        let mut id: GLuint = 0;
+        unsafe { glGenRenderbuffers(1, &mut id) };
+        Renderbuffer { id }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Binds this renderbuffer to the `RENDERBUFFER` target.
+    pub fn bind(&self) {
+        unsafe { glBindRenderbuffer(RENDERBUFFER, self.id) }
+    }
+
+    /// Allocates renderbuffer storage with the given internal format.
+    pub fn allocate(&self, internal_format: u32, width: i32, height: i32) {
+        self.bind();
+        unsafe { glRenderbufferStorage(RENDERBUFFER, internal_format, width, height) }
+    }
+
+    /// Allocates a 24-bit depth renderbuffer.
+    pub fn allocate_depth24(&self, width: i32, height: i32) {
+        self.allocate(DEPTH_COMPONENT24, width, height)
+    }
+
+    /// Allocates a 24-bit depth + 8-bit stencil renderbuffer.
+    pub fn allocate_depth_stencil(&self, width: i32, height: i32) {
+        self.allocate(DEPTH24_STENCIL8, width, height)
+    }
+
+    /// Allocates an RGBA8 color renderbuffer.
+    pub fn allocate_rgba8(&self, width: i32, height: i32) {
+        self.allocate(RGBA8, width, height)
+    }
+}
+
+impl Drop for Renderbuffer {
+    fn drop(&mut self) {
+        unsafe { glDeleteRenderbuffers(1, &self.id) }
+    }
+}
+
+/// A framebuffer object; calls `glDeleteFramebuffers` when dropped.
+pub struct Framebuffer {
+    id: u32,
+    target: u32,
+}
+
+impl Framebuffer {
+    /// Creates a framebuffer object with the `FRAMEBUFFER` target.
+    pub fn new() -> Framebuffer {
+        Framebuffer::with_target(FRAMEBUFFER)
+    }
+
+    /// Creates a framebuffer object bound to the given target (`FRAMEBUFFER`, `READ_FRAMEBUFFER`,
+    /// or `DRAW_FRAMEBUFFER`).
+    pub fn with_target(target: u32) -> Framebuffer {
+        let mut id: GLuint = 0;
+        unsafe { glGenFramebuffers(1, &mut id) };
+        Framebuffer { id, target }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Returns the target specified at creation.
+    pub fn target(&self) -> u32 {
+        self.target
+    }
+
+    /// Binds this framebuffer to its target.
+    pub fn bind(&self) {
+        unsafe { glBindFramebuffer(self.target, self.id) }
+    }
+
+    /// Unbinds the framebuffer so drawing returns to the default framebuffer (the window).
+    pub fn unbind() {
+        unsafe { glBindFramebuffer(FRAMEBUFFER, 0) }
+    }
+
+    /// Attaches one mipmap level of a texture to an attachment (`COLOR_ATTACHMENT0`, `DEPTH_ATTACHMENT`, and so on).
+    pub fn attach_texture_2d(&self, attachment: u32, texture: &Texture, level: i32) {
+        self.bind();
+        unsafe {
+            glFramebufferTexture2D(
+                self.target,
+                attachment,
+                texture.target(),
+                texture.id(),
+                level,
+            )
+        }
+    }
+
+    /// Attaches a renderbuffer to an attachment.
+    pub fn attach_renderbuffer(&self, attachment: u32, renderbuffer: &Renderbuffer) {
+        self.bind();
+        unsafe {
+            glFramebufferRenderbuffer(self.target, attachment, RENDERBUFFER, renderbuffer.id())
+        }
+    }
+
+    /// Sets the list of color attachments written by the fragment shader.
+    pub fn draw_buffers(&self, buffers: &[u32]) {
+        self.bind();
+        unsafe { glDrawBuffers(buffers.len() as GLsizei, buffers.as_ptr()) }
+    }
+
+    /// Sets a single draw buffer (`BACK`, `NONE`, and so on).
+    pub fn draw_buffer(&self, mode: u32) {
+        self.bind();
+        unsafe { glDrawBuffer(mode) }
+    }
+
+    /// Checks framebuffer completeness and returns the raw `GLenum` status code.
+    pub fn check_status(&self) -> u32 {
+        self.bind();
+        unsafe { glCheckFramebufferStatus(self.target) }
+    }
+
+    /// Whether the framebuffer is complete.
+    pub fn is_complete(&self) -> bool {
+        self.check_status() == FRAMEBUFFER_COMPLETE
+    }
+
+    /// Converts any framebuffer status code into readable text.
+    pub fn status_name(status: u32) -> String {
+        match status {
+            FRAMEBUFFER_COMPLETE => "GL_FRAMEBUFFER_COMPLETE".to_owned(),
+            FRAMEBUFFER_UNDEFINED => "GL_FRAMEBUFFER_UNDEFINED".to_owned(),
+            FRAMEBUFFER_INCOMPLETE_ATTACHMENT => "GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT".to_owned(),
+            FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT => {
+                "GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT".to_owned()
+            }
+            FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER => {
+                "GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER".to_owned()
+            }
+            FRAMEBUFFER_INCOMPLETE_READ_BUFFER => {
+                "GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER".to_owned()
+            }
+            FRAMEBUFFER_UNSUPPORTED => "GL_FRAMEBUFFER_UNSUPPORTED".to_owned(),
+            FRAMEBUFFER_INCOMPLETE_MULTISAMPLE => {
+                "GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE".to_owned()
+            }
+            FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS => {
+                "GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS".to_owned()
+            }
+            other => format!("Unknown framebuffer status: 0x{:04X}", other),
+        }
+    }
+
+    /// Copies a rectangle from the `source` framebuffer into `self`.
+    ///
+    /// `mask` is a combination of `COLOR_BUFFER_BIT`, `DEPTH_BUFFER_BIT`, and `STENCIL_BUFFER_BIT`;
+    /// `filter` is `LINEAR` or `NEAREST`.
+    pub fn blit_from(
+        &self,
+        source: &Framebuffer,
+        src_x0: i32,
+        src_y0: i32,
+        src_x1: i32,
+        src_y1: i32,
+        dst_x0: i32,
+        dst_y0: i32,
+        dst_x1: i32,
+        dst_y1: i32,
+        mask: u32,
+        filter: u32,
+    ) {
+        unsafe { glBindFramebuffer(READ_FRAMEBUFFER, source.id()) };
+        unsafe { glBindFramebuffer(DRAW_FRAMEBUFFER, self.id) };
+        unsafe {
+            glBlitFramebuffer(
+                src_x0, src_y0, src_x1, src_y1, dst_x0, dst_y0, dst_x1, dst_y1, mask, filter,
+            )
+        };
+    }
+}
+
+impl Drop for Framebuffer {
+    fn drop(&mut self) {
+        unsafe { glDeleteFramebuffers(1, &self.id) }
+    }
+}

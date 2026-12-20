@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "cube",
+    deps = [
+        "//glfw",
+        "//opengl",
+        "@rattle//library/std",
+    ],
+    cc_deps = [],
+    proved = False,
+)

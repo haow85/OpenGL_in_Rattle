@@ -1,0 +1,14 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "triangle",
+    deps = [
+        "//glfw",
+        "//opengl",
+        "@rattle//library/std",
+    ],
+    # A dependency calls C libraries, so the binary must declare cc_deps explicitly (an empty
+    # list is enough; the link flags are passed through the dependency shims).
+    cc_deps = [],
+    proved = False,
+)

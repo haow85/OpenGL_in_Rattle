@@ -1,0 +1,263 @@
+//! Safe wrappers for global OpenGL state and draw calls.
+
+use std::ffi::{c_char, c_void, CStr};
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// Sets the viewport (origin at the lower-left corner, in pixels).
+pub fn viewport(x: i32, y: i32, width: i32, height: i32) {
+    unsafe { glViewport(x, y, width, height) }
+}
+
+/// Sets the scissor rectangle.
+pub fn scissor(x: i32, y: i32, width: i32, height: i32) {
+    unsafe { glScissor(x, y, width, height) }
+}
+
+/// Sets the clear color for the color buffer.
+pub fn clear_color(red: f32, green: f32, blue: f32, alpha: f32) {
+    unsafe { glClearColor(red, green, blue, alpha) }
+}
+
+/// Sets the clear value for the depth buffer.
+pub fn clear_depth(depth: f64) {
+    unsafe { glClearDepth(depth) }
+}
+
+/// Sets the clear value for the stencil buffer.
+pub fn clear_stencil(value: i32) {
+    unsafe { glClearStencil(value) }
+}
+
+/// Clears buffers selected by a bitmask, for example `COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT`.
+pub fn clear(mask: u32) {
+    unsafe { glClear(mask) }
+}
+
+/// Enables a capability (for example `DEPTH_TEST`, `CULL_FACE`, or `BLEND`).
+pub fn enable(capability: u32) {
+    unsafe { glEnable(capability) }
+}
+
+/// Disables a capability.
+pub fn disable(capability: u32) {
+    unsafe { glDisable(capability) }
+}
+
+/// Enables or disables depth testing.
+pub fn depth_test(enabled: bool) {
+    if enabled {
+        enable(DEPTH_TEST);
+    } else {
+        disable(DEPTH_TEST);
+    }
+}
+
+/// Enables or disables face culling.
+pub fn cull_face(enabled: bool) {
+    if enabled {
+        enable(CULL_FACE);
+    } else {
+        disable(CULL_FACE);
+    }
+}
+
+/// Enables or disables color blending.
+pub fn blend(enabled: bool) {
+    if enabled {
+        enable(BLEND);
+    } else {
+        disable(BLEND);
+    }
+}
+
+/// Sets the depth comparison function (`LESS`, `LEQUAL`, and so on).
+pub fn depth_func(func: u32) {
+    unsafe { glDepthFunc(func) }
+}
+
+/// Sets which faces are culled (`BACK`, `FRONT`, or `FRONT_AND_BACK`).
+pub fn cull_face_mode(mode: u32) {
+    unsafe { glCullFace(mode) }
+}
+
+/// Sets the front-face winding (`CCW` or `CW`).
+pub fn front_face(mode: u32) {
+    unsafe { glFrontFace(mode) }
+}
+
+/// Sets the polygon rasterization mode (`FILL`, `LINE`, or `POINT`).
+pub fn polygon_mode(face: u32, mode: u32) {
+    unsafe { glPolygonMode(face, mode) }
+}
+
+/// Sets the line width.
+pub fn line_width(width: f32) {
+    unsafe { glLineWidth(width) }
+}
+
+/// Sets the point size (used when the shader does not write `gl_PointSize`).
+pub fn point_size(size: f32) {
+    unsafe { glPointSize(size) }
+}
+
+/// Sets the blend factors.
+pub fn blend_func(source_factor: u32, destination_factor: u32) {
+    unsafe { glBlendFunc(source_factor, destination_factor) }
+}
+
+/// Sets separate blend factors for RGB and alpha.
+pub fn blend_func_separate(
+    source_rgb: u32,
+    destination_rgb: u32,
+    source_alpha: u32,
+    destination_alpha: u32,
+) {
+    unsafe { glBlendFuncSeparate(source_rgb, destination_rgb, source_alpha, destination_alpha) }
+}
+
+/// Sets the blend equation.
+pub fn blend_equation(mode: u32) {
+    unsafe { glBlendEquation(mode) }
+}
+
+/// Sets separate blend equations for RGB and alpha.
+pub fn blend_equation_separate(mode_rgb: u32, mode_alpha: u32) {
+    unsafe { glBlendEquationSeparate(mode_rgb, mode_alpha) }
+}
+
+/// Sets the color write mask.
+pub fn color_mask(red: bool, green: bool, blue: bool, alpha: bool) {
+    unsafe {
+        glColorMask(
+            if red { 1 } else { 0 },
+            if green { 1 } else { 0 },
+            if blue { 1 } else { 0 },
+            if alpha { 1 } else { 0 },
+        )
+    }
+}
+
+/// Enables or disables depth writes.
+pub fn depth_mask(enabled: bool) {
+    unsafe { glDepthMask(if enabled { 1 } else { 0 }) }
+}
+
+/// Sets row alignment for pixel unpacking (texture uploads).
+pub fn unpack_alignment(alignment: i32) {
+    unsafe { glPixelStorei(UNPACK_ALIGNMENT, alignment) }
+}
+
+/// Sets row alignment for pixel packing (texture and framebuffer reads).
+pub fn pack_alignment(alignment: i32) {
+    unsafe { glPixelStorei(PACK_ALIGNMENT, alignment) }
+}
+
+/// Selects the color buffer for pixel reads (`FRONT`, `BACK`, and so on).
+pub fn read_buffer(mode: u32) {
+    unsafe { glReadBuffer(mode) }
+}
+
+/// Selects the color buffer written by the fragment shader (`BACK`, `FRONT`, `NONE`, and so on).
+pub fn draw_buffer(mode: u32) {
+    unsafe { glDrawBuffer(mode) }
+}
+
+/// Draws primitives from arrays immediately.
+pub fn draw_arrays(mode: u32, first: i32, count: i32) {
+    unsafe { glDrawArrays(mode, first, count) }
+}
+
+/// Draws primitives using an index buffer. `offset_bytes` is the byte offset within
+/// the buffer currently bound to `ELEMENT_ARRAY_BUFFER`.
+pub fn draw_elements(mode: u32, count: i32, index_type: u32, offset_bytes: usize) {
+    let indices: *const c_void = std::ptr::without_provenance::<c_void>(offset_bytes);
+    unsafe { glDrawElements(mode, count, index_type, indices) }
+}
+
+/// Instanced version of [`draw_arrays`].
+pub fn draw_arrays_instanced(mode: u32, first: i32, count: i32, instance_count: i32) {
+    unsafe { glDrawArraysInstanced(mode, first, count, instance_count) }
+}
+
+/// Instanced version of [`draw_elements`].
+pub fn draw_elements_instanced(
+    mode: u32,
+    count: i32,
+    index_type: u32,
+    offset_bytes: usize,
+    instance_count: i32,
+) {
+    let indices: *const c_void = std::ptr::without_provenance::<c_void>(offset_bytes);
+    unsafe { glDrawElementsInstanced(mode, count, index_type, indices, instance_count) }
+}
+
+/// Blocks until all issued commands have completed.
+pub fn finish() {
+    unsafe { glFinish() }
+}
+
+/// Forces the OpenGL command queue to flush.
+pub fn flush() {
+    unsafe { glFlush() }
+}
+
+/// Reads pixels from the currently bound framebuffer into `pixels`.
+///
+/// The caller must ensure `pixels` is large enough and that the `format`/`pixel_type`
+/// combination matches the element size (for example `RGBA` + `UNSIGNED_BYTE` is 4 bytes per pixel).
+pub fn read_pixels(
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    format: u32,
+    pixel_type: u32,
+    pixels: &mut [u8],
+) {
+    let ptr = pixels.as_mut_ptr() as *mut c_void;
+    unsafe {
+        glPixelStorei(PACK_ALIGNMENT, 1);
+        glReadPixels(x, y, width, height, format, pixel_type, ptr);
+    }
+}
+
+/// Queries an integer state value.
+pub fn get_i32(pname: u32) -> i32 {
+    let mut value: i32 = 0;
+    unsafe { glGetIntegerv(pname, &mut value) };
+    value
+}
+
+/// Queries several integer state values (for example `MAX_VIEWPORT_DIMS`).
+pub fn get_i32_values(pname: u32, values: &mut [i32]) {
+    unsafe { glGetIntegerv(pname, values.as_mut_ptr()) };
+}
+
+/// Queries a floating-point state value.
+pub fn get_f32(pname: u32) -> f32 {
+    let mut value: f32 = 0.0;
+    unsafe { glGetFloatv(pname, &mut value) };
+    value
+}
+
+/// Queries a boolean state value.
+pub fn get_bool(pname: u32) -> bool {
+    let mut value: u8 = 0;
+    unsafe { glGetBooleanv(pname, &mut value) };
+    value != 0
+}
+
+/// Queries an OpenGL implementation string (such as `VERSION`, `RENDERER`, or `VENDOR`).
+///
+/// Returns `None` if the query fails or no string exists.
+pub fn get_string(name: u32) -> Option<String> {
+    let ptr = unsafe { glGetString(name) };
+    if ptr.is_null() {
+        None
+    } else {
+        let text = unsafe { CStr::from_ptr(ptr as *const c_char) };
+        Some(text.to_string_lossy().into_owned())
+    }
+}

@@ -1,0 +1,182 @@
+//! RAII wrapper for texture objects.
+
+use std::ffi::c_void;
+use std::ptr::null;
+
+use crate::consts::*;
+use crate::ffi::*;
+
+/// An OpenGL texture object; calls `glDeleteTextures` when dropped.
+pub struct Texture {
+    id: u32,
+    target: u32,
+}
+
+impl Texture {
+    /// Creates a texture object. `target` can be `TEXTURE_2D`, `TEXTURE_CUBE_MAP`, and so on.
+    pub fn new(target: u32) -> Texture {
+        let mut id: GLuint = 0;
+        unsafe { glGenTextures(1, &mut id) };
+        Texture { id, target }
+    }
+
+    /// Returns the underlying OpenGL object name.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Returns the texture target specified at creation.
+    pub fn target(&self) -> u32 {
+        self.target
+    }
+
+    /// Binds this texture to its target.
+    pub fn bind(&self) {
+        unsafe { glBindTexture(self.target, self.id) }
+    }
+
+    /// Unbinds this texture's target.
+    pub fn unbind(&self) {
+        unsafe { glBindTexture(self.target, 0) }
+    }
+
+    /// Activates the given texture unit (`unit` 0 corresponds to `TEXTURE0`).
+    pub fn active_unit(unit: u32) {
+        unsafe { glActiveTexture(TEXTURE0 + unit) }
+    }
+
+    /// Activates the texture unit and binds this texture to its target.
+    pub fn bind_to_unit(&self, unit: u32) {
+        Texture::active_unit(unit);
+        self.bind();
+    }
+
+    /// Sets an integer texture parameter.
+    pub fn set_param_i32(&self, pname: u32, value: i32) {
+        self.bind();
+        unsafe { glTexParameteri(self.target, pname, value) }
+    }
+
+    /// Sets a floating-point texture parameter.
+    pub fn set_param_f32(&self, pname: u32, value: f32) {
+        self.bind();
+        unsafe { glTexParameterf(self.target, pname, value) }
+    }
+
+    /// Sets the minification filter.
+    pub fn set_min_filter(&self, filter: u32) {
+        self.set_param_i32(TEXTURE_MIN_FILTER, filter as i32)
+    }
+
+    /// Sets the magnification filter.
+    pub fn set_mag_filter(&self, filter: u32) {
+        self.set_param_i32(TEXTURE_MAG_FILTER, filter as i32)
+    }
+
+    /// Sets the wrap mode for the S coordinate.
+    pub fn set_wrap_s(&self, mode: u32) {
+        self.set_param_i32(TEXTURE_WRAP_S, mode as i32)
+    }
+
+    /// Sets the wrap mode for the T coordinate.
+    pub fn set_wrap_t(&self, mode: u32) {
+        self.set_param_i32(TEXTURE_WRAP_T, mode as i32)
+    }
+
+    /// Allocates `RGBA8` storage for the texture target without initializing it.
+    pub fn allocate_rgba8(&self, width: i32, height: i32) {
+        self.bind();
+        let pixels: *const c_void = null::<c_void>();
+        unsafe {
+            glPixelStorei(UNPACK_ALIGNMENT, 1);
+            glTexImage2D(
+                self.target,
+                0,
+                RGBA8 as GLint,
+                width,
+                height,
+                0,
+                RGBA,
+                UNSIGNED_BYTE,
+                pixels,
+            )
+        }
+    }
+
+    /// Uploads 2D texture pixels in `RGBA8` format.
+    ///
+    /// `pixels` must contain at least `width * height * 4` bytes; invalid sizes or short buffers abort.
+    pub fn upload_rgba8(&self, width: i32, height: i32, pixels: &[u8]) {
+        if width <= 0 || height <= 0 {
+            panic!("Texture::upload_rgba8: width and height must be positive");
+        }
+        let required = (width as usize) * (height as usize) * 4;
+        if pixels.len() < required {
+            panic!("Texture::upload_rgba8: pixel buffer is too small");
+        }
+        self.bind();
+        let ptr = pixels.as_ptr() as *const c_void;
+        unsafe {
+            glPixelStorei(UNPACK_ALIGNMENT, 1);
+            glTexImage2D(
+                self.target,
+                0,
+                RGBA8 as GLint,
+                width,
+                height,
+                0,
+                RGBA,
+                UNSIGNED_BYTE,
+                ptr,
+            )
+        }
+    }
+
+    /// Updates a subregion of a 2D texture with `RGBA8` data.
+    ///
+    /// `pixels` must contain at least `width * height * 4` bytes.
+    pub fn update_rgba8_sub(
+        &self,
+        x_offset: i32,
+        y_offset: i32,
+        width: i32,
+        height: i32,
+        pixels: &[u8],
+    ) {
+        if width <= 0 || height <= 0 {
+            panic!("Texture::update_rgba8_sub: width and height must be positive");
+        }
+        let required = (width as usize) * (height as usize) * 4;
+        if pixels.len() < required {
+            panic!("Texture::update_rgba8_sub: pixel buffer is too small");
+        }
+        self.bind();
+        let ptr = pixels.as_ptr() as *const c_void;
+        unsafe {
+            glPixelStorei(UNPACK_ALIGNMENT, 1);
+            glTexSubImage2D(
+                self.target,
+                0,
+                x_offset,
+                y_offset,
+                width,
+                height,
+                RGBA,
+                UNSIGNED_BYTE,
+                ptr,
+            )
+        }
+    }
+
+    /// Generates mipmaps for the currently bound texture.
+    pub fn generate_mipmap(&self) {
+        self.bind();
+        unsafe { glGenerateMipmap(self.target) }
+    }
+}
+
+impl Drop for Texture {
+    fn drop(&mut self) {
+        unsafe { glDeleteTextures(1, &self.id) }
+    }
+}

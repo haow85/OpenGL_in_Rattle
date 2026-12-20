@@ -1,0 +1,40 @@
+#![dialect(Rust)]
+
+//! OpenGL in Rattle -- OpenGL 3.3 Core bindings and safe wrappers for the Rattle language.
+//!
+//! The crate provides three layers:
+//!
+//! - [`ffi`]: raw function declarations and primitive types matching the C headers;
+//! - [`consts`]: OpenGL 3.3 Core constants;
+//! - safe wrappers: [`Shader`], [`Program`], [`Buffer`], [`VertexArray`],
+//!   [`Texture`], [`Framebuffer`], [`Renderbuffer`], and the state functions in [`state`].
+//!
+//! Wrapper objects manage OpenGL resources with RAII and release them when dropped;
+//! callers must keep the OpenGL context alive (for example, create a `glfw::Window`, call
+//! `make_context_current()`, and only then create any OpenGL object).
+//!
+//! This crate is written in Rattle's Rust dialect (`#![dialect(Rust)]`), so it can use
+//! `std` types and destructors directly without writing AnTT proofs for every function.
+//! Because OpenGL calls cross an FFI boundary, their contracts can only be axioms under
+//! Rattle's rules, so the build rules set `proved = False`.
+
+pub mod buffer;
+pub mod consts;
+pub mod error;
+pub mod ffi;
+pub mod framebuffer;
+pub mod program;
+pub mod shader;
+pub mod state;
+pub mod texture;
+pub mod vertex_array;
+
+pub use buffer::Buffer;
+pub use consts::*;
+pub use error::{check_error, get_error, GlError};
+pub use framebuffer::{Framebuffer, Renderbuffer};
+pub use program::{Program, Uniform};
+pub use shader::{Shader, ShaderKind};
+pub use state::*;
+pub use texture::Texture;
+pub use vertex_array::VertexArray;
